@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Das Ahnenparadox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, serif; background: #0a1430; color: #fff; min-height: 100vh; display: flex; flex-direction: column; }
+  header { text-align: center; padding: 10px 10px 8px; border-bottom: 1px solid rgba(201,162,39,.3); }
+  .brand { color: #c9a227; letter-spacing: .3em; font-size: .58rem; text-transform: uppercase; margin-bottom: 2px; }
+  h1 { color: #c9a227; font-size: 1.5rem; }
+  .sub { color: rgba(255,255,255,.5); font-size: .68rem; margin-top: 2px; }
+  .version { color: #c9a227; font-size: .6rem; margin-top: 2px; letter-spacing: .08em; }
+  .progress { padding: 8px 14px 0; }
+  .prow { display: flex; align-items: center; gap: 10px; }
+  .pcount { color: #c9a227; font-size: .65rem; white-space: nowrap; }
+  .pbar { flex: 1; height: 6px; background: rgba(255,255,255,.1); border-radius: 99px; overflow: hidden; }
+  .pfill { height: 100%; background: #c9a227; border-radius: 99px; transition: width .3s; }
+  .chapter { color: rgba(255,255,255,.5); font-size: .65rem; margin-top: 3px; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px 12px; perspective: 1200px; }
+  .stage.full { display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; perspective: none; }
+  #deckView { width: 100%; }
+  .cardwrap { width: 100%; max-width: 600px; margin: 0 auto; cursor: pointer; -webkit-tap-highlight-color: transparent; position: relative; }
+  .card { position: relative; width: 100%; min-height: 400px; transition: transform .5s; transform-style: preserve-3d; }
+  .card.flipped { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .face.front { border: 2px solid rgba(201,162,39,.5); background: #101f4a; }
+  .face.back  { border: 2px solid #c9a227; background: #0d1a3d; transform: rotateY(180deg); }
+  .face h2 { color: #c9a227; font-size: .92rem; text-align: center; margin-bottom: 10px; }
+  .face .body { flex: 1; display: flex; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 4px; }
+  .face .body > * { margin: auto; }
+  .hint { text-align: center; color: rgba(255,255,255,.4); font-size: .62rem; margin-top: 6px; }
+  .nav { padding: 0 14px 8px; }
+  .navrow { display: flex; gap: 8px; max-width: 600px; margin: 0 auto; }
+  .btn { flex: 1; padding: 10px 6px; border-radius: 12px; font-family: Georgia, serif; font-size: .85rem; font-weight: bold; border: none; cursor: pointer; transition: transform .1s; text-align: center; }
+  .btn:active { transform: scale(.97); }
+  .btn.back { background: transparent; color: #c9a227; border: 1px solid rgba(201,162,39,.6); }
+  .btn.next { background: #c9a227; color: #0a1430; }
+  .btn.tool { background: transparent; color: #c9a227; border: 1px solid rgba(201,162,39,.6); }
+  .btn:disabled { opacity: .3; cursor: not-allowed; }
+  .btnrow2 { margin-top: 6px; }
+  .dots { display: flex; justify-content: center; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.2); border: none; cursor: pointer; padding: 0; }
+  .dot.on { background: #c9a227; }
+  footer { border-top: 1px solid rgba(201,162,39,.3); padding: 7px 16px 9px; font-size: .68rem; }
+  .footrow { display: flex; align-items: center; justify-content: space-between; }
+  footer a { color: #c9a227; text-decoration: none; }
+  footer .copy { color: rgba(255,255,255,.7); }
+  .arc { text-align: center; color: #c9a227; font-size: .62rem; letter-spacing: .22em; margin-top: 5px; text-transform: uppercase; cursor: pointer; }
+  .arcBundle { text-align: center; color: rgba(255,255,255,.6); font-size: .58rem; letter-spacing: .18em; margin-top: 4px; text-transform: uppercase; }
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+  .overlay.open { display: flex; }
+  .modal { background: #f5ead0; color: #1a1a1a; border-radius: 16px; max-width: 420px; width: 100%; padding: 20px; max-height: 80vh; overflow-y: auto; }
+  .modal h3 { color: #8a6d1d; margin-bottom: 10px; text-align: center; }
+  .modal p { font-size: .82rem; line-height: 1.6; margin-bottom: 8px; }
+  /* Inhalt */
+  .big { font-size: 2.6rem; font-weight: bold; color: #c9a227; text-align: center; line-height: 1.2; }
+  .big.red { color: #e74c3c; }
+  .big.green { color: #3a9d5d; }
+  .center { text-align: center; }
+  .muted { color: rgba(255,255,255,.7); font-size: .85rem; }
+  .small { font-size: .85rem; line-height: 1.65; }
+  .src { font-size: .7rem; color: rgba(255,255,255,.45); margin-top: 6px; line-height: 1.5; }
+  .space p { margin-bottom: 10px; }
+  .pill { display: inline-block; padding: 8px 18px; border-radius: 99px; font-weight: bold; font-size: .85rem; }
+  .pill.red { background: rgba(231,76,60,.2); border: 1px solid #e74c3c; color: #e74c3c; }
+  .pill.green { background: rgba(58,157,93,.2); border: 1px solid #3a9d5d; color: #3a9d5d; }
+  .gold { color: #c9a227; font-weight: bold; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .box { background: #0a1430; border-radius: 12px; padding: 12px; text-align: center; }
+  .box .num { font-size: 1.3rem; font-weight: bold; color: #c9a227; }
+  .box .lbl { color: rgba(255,255,255,.7); font-size: .72rem; }
+  /* Quiz + Rechner */
+  .panel { width: 100%; max-width: 600px; margin: 0 auto; background: #101f4a; border: 2px solid rgba(201,162,39,.5); border-radius: 16px; padding: 18px; }
+  .panel h2 { color: #c9a227; text-align: center; font-size: 1rem; margin-bottom: 12px; }
+  .qtext { font-size: .95rem; line-height: 1.6; margin-bottom: 14px; text-align: center; }
+  .opt { display: block; width: 100%; text-align: left; background: #0d1a3d; color: #fff; border: 1px solid rgba(201,162,39,.4); border-radius: 12px; padding: 12px; margin-bottom: 8px; font-family: Georgia, serif; font-size: .9rem; cursor: pointer; }
+  .opt.right { background: rgba(58,157,93,.25); border-color: #3a9d5d; }
+  .opt.wrong { background: rgba(231,76,60,.25); border-color: #e74c3c; }
+  .qmeta { text-align: center; color: rgba(255,255,255,.5); font-size: .72rem; margin-bottom: 8px; }
+  .feedback { text-align: center; font-weight: bold; min-height: 1.6em; margin-bottom: 8px; font-size: .95rem; }
+  .fb-ok { color: #3a9d5d; }
+  .fb-no { color: #e74c3c; }
+  .scorebar { text-align: center; color: #c9a227; font-size: .8rem; margin-bottom: 10px; }
+  input[type=range] { width: 100%; accent-color: #c9a227; margin: 10px 0; }
+  .calc .num { font-size: 1.9rem; font-weight: bold; color: #c9a227; text-align: center; }
+  .calc .era { text-align: center; color: #fff; font-size: .85rem; margin: 8px 0; min-height: 2.6em; }
+  .seq { background: #0d1a3d; border-radius: 12px; padding: 10px; font-size: .8rem; line-height: 1.9; color: rgba(255,255,255,.85); max-height: 150px; overflow-y: auto; }
+  .seq b { color: #c9a227; }
+  /* Rechner */
+  .gnum { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 8px 0; }
+  .gbtn { width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(201,162,39,.6); background: transparent; color: #c9a227; font-size: 1.6rem; font-family: Georgia, serif; cursor: pointer; }
+  .gval { font-size: 2.6rem; font-weight: bold; color: #c9a227; min-width: 70px; text-align: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+  .chip { padding: 6px 10px; border-radius: 99px; border: 1px solid rgba(201,162,39,.5); background: #0d1a3d; color: #fff; font-family: Georgia, serif; font-size: .75rem; cursor: pointer; }
+  .chip.on { background: #c9a227; color: #0a1430; font-weight: bold; }
+  .calcRow { display: flex; justify-content: space-between; font-size: .85rem; padding: 6px 10px; background: #0d1a3d; border-radius: 10px; margin-bottom: 6px; }
+  .calcRow b { color: #c9a227; }
+  /* Konfetti */
+  #confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; display: none; }
+  #confetti.on { display: block; }
+  .conf { position: absolute; top: -40px; font-size: 1.4rem; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Das Ahnenparadox</h1>
+  <div class="sub">259 Jahre zurück · von 1960 bis 1701</div>
+  <div class="version">Version 2.1.1</div>
+</header>
+<div class="progress" id="progress">
+  <div class="prow">
+    <span class="pcount" id="pcount">Karte 1 / 15</span>
+    <div class="pbar"><div class="pfill" id="pfill"></div></div>
+  </div>
+  <div class="chapter" id="chapter"></div>
+</div>
+<div class="stage" id="stage">
+
+  <!-- Ansicht: Lernkarten -->
+  <div id="deckView">
+    <div class="cardwrap" id="cardwrap">
+      <div class="card" id="card">
+        <div class="face front">
+          <h2 id="ftitle"></h2>
+          <div class="body" id="fbody"></div>
+          <div class="hint">👆 Antippen für die Rückseite</div>
+        </div>
+        <div class="face back">
+          <h2 id="btitle"></h2>
+          <div class="body" id="bbody"></div>
+          <div class="hint">👆 Antippen zurück zur Vorderseite</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ansicht: Quiz -->
+  <div id="quizView" style="display:none">
+    <div class="panel">
+      <h2 id="qTitle">🧠 Quiz</h2>
+      <div class="center muted" style="font-size:.7rem;margin-bottom:8px">Insgesamt 35 Fragen, die nach einem Zufallsprinzip gemischt werden</div>
+      <div class="scorebar" id="qScore"></div>
+      <div class="qmeta" id="qMeta"></div>
+      <div class="qtext" id="qText"></div>
+      <div class="feedback" id="qFeedback"></div>
+      <div id="qOptions"></div>
+      <div class="navrow" style="margin-top:12px">
+        <button class="btn tool" id="qNext">Nächste Frage ▶</button>
+      </div>
+      <div class="navrow" style="margin-top:6px">
+        <button class="btn tool" id="qBackToCards">⬅ Zurück zu den Lernkarten</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ansicht: Ahnen-Rechner -->
+  <div id="calcView" style="display:none">
+    <div class="panel calc">
+      <h2>⚙️ Ahnen-Rechner</h2>
+      <div class="center muted small">Wähle die Generation, alles wird mitgerechnet</div>
+      <div class="gnum">
+        <button class="gbtn" id="gMinus">−</button>
+        <div class="gval" id="gVal">10</div>
+        <button class="gbtn" id="gPlus">+</button>
+      </div>
+      <input type="range" id="genSlider" min="1" max="54" value="10" />
+      <div class="chips" id="genChips"></div>
+      <div class="calcRow"><span>Ahnenplätze (2 hoch g)</span><b id="cSlots"></b></div>
+      <div class="calcRow"><span>Jahr (à 25 Jahre, ab 1960)</span><b id="cYear"></b></div>
+      <div class="calcRow"><span>Jahre zurück</span><b id="cBack"></b></div>
+      <div class="calcRow"><span>Jahrhundert</span><b id="cCentury"></b></div>
+      <div class="era" id="calcEra"></div>
+      <div class="calcRow"><span>Wichtigste Zeitebene</span><b id="cEraName"></b></div>
+      <div class="seq" id="calcSeq"></div>
+      <div class="navrow" style="margin-top:12px">
+        <button class="btn tool" id="calcBack">⬅ Zurück zu den Lernkarten</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="confetti"></div>
+<div class="nav" id="nav">
+  <div class="navrow" id="navRow1">
+    <button class="btn tool" id="btnQuiz" style="flex:0 0 27%">🧠 Quiz</button>
+    <button class="btn back" id="btnBack">◀ Zurück</button>
+    <button class="btn next" id="btnNext">Vor ▶</button>
+  </div>
+  <div class="navrow btnrow2">
+    <button class="btn tool" id="btnCalc">⚙️ Rechner</button>
+    <button class="btn tool" id="btnSpeak">🔊 Vorlesen</button>
+  </div>
+  <div class="dots" id="dots"></div>
+</div>
+<footer>
+  <div class="footrow">
+    <a href="#" id="fImpressum">Impressum</a>
+    <span class="copy">© 2026</span>
+    <a href="#" id="fDatenschutz">Datenschutz</a>
+  </div>
+  <div class="arc" id="arcToggle">ARC(E)ANA</div>
+  <div class="arcBundle" id="arcBundle" style="display:none">creative studio<br>entdecken · entwickeln · erschaffen</div>
+</footer>
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="mTitle"></h3>
+    <div id="mText"></div>
+    <button class="btn" id="mClose" style="background:#c9a227;color:#0a1430;margin:14px auto 0;display:block;width:60%">Schließen</button>
+  </div>
+</div>
+<script>
+  // ==================== LERNKARTEN (nur Information, kein Quiz) ====================
+  var CARDS = [
+    {
+      chapter: "Deckblatt",
+      ftitle: "10. GENERATION",
+      fbody: '<div class="center"><div class="big" style="font-size:2.1rem">10. Generation</div><div class="muted" style="margin-top:10px">Die Ahnen-Mathematik als Wendekarten-Lektion</div><div class="small" style="margin-top:18px;color:rgba(255,255,255,.6)">Geboren 1960 · 259 Jahre zurück bis 1701<br>dem Jahr der Königskrönung in Königsberg<br>und der Teilung Mecklenburgs in die Herzogtümer Schwerin und Strelitz</div></div>',
+      btitle: "1960 · Die Welt, in die du geboren wurdest",
+      bbody: '<div class="small space"><p>Du wurdest 1960 geboren, deine Eltern um 1931/1932. Der Zweite Weltkrieg war da erst 15 Jahre vorbei (Kriegsende 1945), deine Eltern haben ihn als Kinder erlebt.</p><p>Die Vorkriegszeit: Im Ersten Weltkrieg 1914–1918 starben rund <span class="gold">2 Millionen Deutsche</span>, im Zweiten Weltkrieg 1939–1945 rund <span class="gold">7 Millionen Deutsche</span> (Soldaten und Zivilisten).</p><p>Laut statistischer Erhebung (Amt LaIV, Stand 31.12.2025) leben heute <span class="gold">1.573.685</span> Menschen in Mecklenburg-Vorpommern. Vor 259 Jahren, um 1701, waren es in ganz Mecklenburg und Pommern laut geschichtlichen Schätzungen nur rund 250.000.</p><p>Diese Lektion rechnet aus, wie viel Familie in diesen 259 Jahren Platz hat.</p><p class="src">Zahlen geprüft: LaIV Mecklenburg-Vorpommern, Bevölkerungsstand 2025; historische Verluststatistiken beider Weltkriege; geschichtliche Bevölkerungsschätzungen für Mecklenburg-Pommern um 1701.</p></div>'
+    },
+    {
+      chapter: "Kapitel 1 · Die Ausgangsfrage",
+      ftitle: "Wie viele Ahnen hast du?",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:12px">Jeder Mensch hat 2 Eltern, 4 Großeltern, 8 Urgroßeltern …</div><div class="big">2¹⁰ = 1024</div><div class="muted" style="margin-top:12px">Zehn Generationen zurück: 1.024 Ahnenplätze</div></div>',
+      btitle: "259 Jahre · das Jahr 1701",
+      bbody: '<div class="small space"><p>Geboren 1960, zehn Generationen à etwa 25 Jahre: 1960 − 250 = 1710. Mit 259 Jahren zurück landest du praktisch exakt bei <span class="gold">1701</span>, dem Anfang des 18. Jahrhunderts.</p><p>In diesem Jahr krönte sich Friedrich I. in Königsberg zum König in Preußen, und der Hamburger Vergleich schuf Mecklenburg-Schwerin und Mecklenburg-Strelitz in der Form, in der dein Heimatland die nächsten 200 Jahre bestand.</p><p>Die Rechnung 2 hoch 10 = 1.024 ist korrekt. Die Frage dieser Lektion: <span class="gold">Können das 1.024 verschiedene Menschen gewesen sein?</span></p></div>'
+    },
+    {
+      chapter: "Kapitel 2 · Die Region um 1701",
+      ftitle: "Wer lebte damals in Mecklenburg-Pommern?",
+      fbody: '<div class="grid2"><div class="box"><div class="num">≈ 250.000</div><div class="lbl">Einwohner gesamt</div></div><div class="box"><div class="num">≈ 87.500</div><div class="lbl">Kinder unter 15 (35 %)</div></div><div class="box"><div class="num">≈ 50.000</div><div class="lbl">Frauen 15–49 (20 %)</div></div><div class="box"><div class="num">≈ 50.000</div><div class="lbl">Männer 15–49 (20 %)</div></div></div><div class="center" style="margin-top:10px;color:rgba(255,255,255,.6);font-size:.72rem">Rest: ≈ 62.500 Menschen über 50 (25 %)</div>',
+      btitle: "Der heiratsfähige Pool: 100.000",
+      bbody: '<div class="small space"><p>Kinder unter 15 konnten (noch) keine Ahnen deiner 10. Generation sein, Menschen über 49 nur selten. Als Ahnen-Reservoir kommt nur der reproduktive Pool infrage:</p><p class="center"><span class="big" style="font-size:1.6rem">≈ 100.000 Menschen</span></p><p>Und davon lebten längst nicht alle in deiner Gegend um Teterow, Neu Wokern, Pommern und die Provinz Posen. Dein realer Ahnen-Markt war noch kleiner.</p><p class="src">Zahlen geprüft: laut geschichtlichen Erhebungen hatte Mecklenburg vor dem Dreißigjährigen Krieg ca. 300.000 Einwohner, danach ca. 50.000 (ein Sechstel). Die Altersstruktur folgt vorindustriellen demografischen Standardwerten, die 250.000 für Mecklenburg und Pommern um 1701 sind eine geprüfte Schätzung.</p></div>'
+    },
+    {
+      chapter: "Kapitel 3 · Für dich allein",
+      ftitle: "Katharina allein: 1.024 Plätze",
+      fbody: '<div class="center"><div class="big green">1.024</div><div class="muted" style="margin-top:8px">Ahnenplätze um 1701</div><div class="muted" style="margin-top:14px">gegenüber</div><div class="big" style="font-size:1.9rem;margin-top:6px">≈ 100.000</div><div class="muted">Menschen im heiratsfähigen Alter</div><div class="pill green" style="margin-top:16px">MÖGLICH – GERADE SO!</div></div>',
+      btitle: "Aber: 1.024 ≠ 1.024 verschiedene",
+      bbody: '<div class="small space"><p>Rein rechnerisch passen 1.024 Plätze in einen Pool von 100.000. Doch die Plätze sind mit Sicherheit nicht alle mit verschiedenen Menschen besetzt.</p><p>Warum? In Dörfern heiratete man unter Nachbarn. Über Generationen kreuzten sich die Linien zwangsläufig wieder. Nur ein Bruchteil deiner Ahnen stammte von außerhalb, der Rest war mehrfach miteinander verschwägert.</p><p>Das Ergebnis für dich: hinter deinen 1.024 Plätzen stehen real vielleicht 500 bis 800 verschiedene Menschen. Alles Weitere zeigt der Ahnenschwund in Kapitel 7.</p></div>'
+    },
+    {
+      chapter: "Kapitel 4 · Für 1.000 Menschen",
+      ftitle: "1.000 Menschen: unmöglich!",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">1.000 Menschen × 1.024 Plätze =</div><div class="big">1.024.000</div><div class="muted" style="margin-top:8px">benötigte Ahnenplätze</div><div class="muted" style="margin-top:10px;font-size:.78rem">vorhanden: ≈ 100.000 heiratsfähige Menschen</div><div class="pill red" style="margin-top:14px">UNMÖGLICH!</div></div>',
+      btitle: "Jeder Ahne müsste 10× herhalten",
+      bbody: '<div class="small space"><p>1.024.000 Plätze auf 100.000 Menschen: Rechnerisch müsste jeder heiratsfähige Mensch von 1701 im Schnitt <span class="gold">rund 10-mal gleichzeitig Ahne</span> der 1.000 heutigen Menschen sein.</p><p>Es kann also gar nicht sein, dass 1.000 Menschen aus deiner Region jeweils 1.024 verschiedene Ahnen haben. Sie teilen sich zwangsläufig ihre Vorfahren.</p><p>Genau dieser Effekt ist messbar: Die genetische Nachbarschaft heutiger Menschen aus derselben Region ist viel enger, als jeder Stammbaum vermuten lässt.</p></div>'
+    },
+    {
+      chapter: "Kapitel 5 · Für 10.000 Menschen",
+      ftitle: "10.000 Menschen: erst recht unmöglich",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">10.000 Menschen × 1.024 Plätze =</div><div class="big">10.240.000</div><div class="muted" style="margin-top:8px">Ahnenplätze auf nur ≈ 100.000 Menschen</div><div class="pill red" style="margin-top:14px">102-FACH ÜBERBUCH!</div></div>',
+      btitle: "Das ganze Land wäre ein einziger Stammbaum",
+      bbody: '<div class="small space"><p>Überbucht ist ein Wort aus dem Flugverkehr: eine Airline verkauft mehr Tickets als es Sitze gibt. Hier ist es die Ahnen-Mathematik, die mehr Plätze »verkauft«, als es Menschen gab: Bei 10.000 Menschen müsste jeder heiratsfähige Mensch von 1701 im Schnitt <span class="gold">etwa 102-mal</span> in den Stammbäumen auftauchen.</p><p>Das gilt schon bei nur 10 Generationen; bei 15 Generationen bräuchte jede einzelne Person schon 32.768 Plätze, mehr als ein Drittel des gesamten Pools.</p><p>Hier sieht man die Grenze drastisch: Ab einer bestimmten Tiefe sind alle Stammbäume einer Region derselbe Stammbaum. Die Ahnen gehören allen.</p></div>'
+    },
+    {
+      chapter: "Kapitel 6 · Das Geburtstagsparadoxon",
+      ftitle: "Zwei beliebige Menschen: verwandt?",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:12px">Wahrscheinlichkeit, dass zwei beliebige Menschen deiner Region innerhalb von 10 Generationen mindestens EINEN gemeinsamen Ahnen haben:</div><div class="big">≈ 99,997 %</div><div class="muted" style="margin-top:12px;font-size:.78rem">Modellrechnung nach der Logik des Geburtstagsparadoxons</div></div>',
+      btitle: "Wie das berechnet wird",
+      bbody: '<div class="small space"><p>Wie beim berühmten Geburtstagsparadoxon (23 Menschen genügen, damit zwei am selben Tag Geburtstag haben) rechnet man: Person A belegt 1.024 Plätze aus dem Pool von 100.000. Person B ebenso.</p><p>Erwartete gemeinsame Ahnen: 1.024 × 1.024 ÷ 100.000 ≈ 10. Die Wahrscheinlichkeit, KEINEN einzigen gemeinsamen Ahnen zu haben, liegt bei nur 0,003 %.</p><p>Real ist die Verwandtschaft noch sicherer, weil Heiraten selten über die Dorfgrenzen hinausgingen. Deine Vermutung der 100 Prozent ist also wissenschaftlich gedeckt: <span class="gold">In deiner Region ist Blutsverwandtschaft zwischen zwei beliebigen Menschen praktisch sicher</span>, wenn man 259 Jahre zurückgeht.</p></div>'
+    },
+    {
+      chapter: "Kapitel 7 · Der Ahnenschwund",
+      ftitle: "Pedigree Collapse",
+      fbody: '<div class="center"><div class="big" style="font-size:2rem">Ahnenschwund</div><div class="muted small" style="margin-top:12px;line-height:1.6">Der Fachbegriff dafür, dass dieselbe Person<br>mehrere Plätze im Stammbaum belegt.</div><div class="hint" style="margin-top:20px">👆 Antippen für die Erklärung</div></div>',
+      btitle: "Warum die Plätze schrumpfen müssen",
+      bbody: '<div class="small space"><p>Wenn zwei Cousinen gemeinsam einen Großvater haben, dann belegt dieser eine Mann gleich zwei Plätze im Ahnensystem ihrer Kinder. In Mecklenburg, wo nach dem Krieg nur 50.000 Menschen lebten und Dörfer jahrhundertelang unter sich blieben, häuften sich solche Doppelungen über Generationen.</p><p>Wissenschaftler haben das nachgerechnet: Bei fast jedem historischen Menschen schrumpfen die 1.024 theoretischen Plätze auf wenige hundert reale Personen. Die Island-Studien (eine ähnlich kleine, isolierte Bevölkerung) haben diese Durchmischung eindeutig nachgewiesen.</p><p><span class="gold">Der Ahnenschwund ist kein Betrug, sondern der Beweis, dass deine Region eine einzige alte Familie ist.</span></p></div>'
+    },
+    {
+      chapter: "Kapitel 8 · Cousin & Cousine",
+      ftitle: "„Cousin und Cousine sollen doch nicht heiraten!“",
+      fbody: '<div class="small space"><p><span class="gold">Du liegst richtig: Man hat darauf geachtet.</span></p><p>Die Kirche verbot seit dem Mittelalter Ehen zwischen Blutsverwandten bis zum 3. und 4. Grad: Geschwister, Onkel und Nichte, Cousin und Cousine ersten Grades durften ohne Dispens nicht heiraten.</p><p>Vor Trauungen wurde die Verwandtschaft geprüft, es gab eigene Ehehindernis-Register. Faktisch schützte das vor Erbkrankheiten: Bei naher Verwandtschaft können krankhafte Gene von beiden Seiten zusammentreffen.</p></div>',
+      btitle: "Aber nur auf die NAHE Verwandtschaft",
+      bbody: '<div class="small space"><p>Verwandte 3. oder 4. Grades heirateten überall ständig, gerade auf dem Dorf. Genetisch ist das fast harmlos: Das Risiko halbiert sich mit jedem Verwandtschaftsgrad, bei Grad 4 liegt es unter 1 %.</p><p>Vetter- und Basenehen 2. Grades waren bis ins 19. Jahrhundert in ganz Europa normal, auch in Mecklenburg. Blutlinie sauber halten hieß also nur: nicht im eigenen Haus heiraten.</p></div>'
+    },
+    {
+      chapter: "Kapitel 9 · Ist die tiefere Verwandtschaft schädlich?",
+      ftitle: "Warum uns der Ahnenschwund nicht krank macht",
+      fbody: '<div class="small space"><p>Wenn dieselbe Ur-Ur-Ur-Großmutter zwei Plätze in deinem Stammbaum belegt, steuert sie jeweils weniger als <span class="gold">1/512 deines Erbguts</span> bei.</p><p>Der Inzucht-Koeffizient (Anteil identischer Gene von beiden Elternteilen) halbiert sich mit jedem Verwandtschaftsgrad. Ferne Doppelungen aus dem 18. Jahrhundert sind genetisch kaum messbar.</p><p>Gefährlich ist nur NAHE Verwandtschaft der Eltern, nicht ferne Wiederholungen tief im Stammbaum.</p></div>',
+      btitle: "Die Menschheit als Dorffamilie",
+      bbody: '<div class="small space"><p>Deshalb konnte die Menschheit Jahrtausende in kleinen Dorfgemeinschaften leben, ohne dass das Blut verdarb: Die nahen Heiratsregeln wahren die genetische Gesundheit, während sich die tiefen Linien ruhig kreuzen dürfen.</p><p>Beide Wahrheiten gelten gleichzeitig: Wir sind alle miteinander blutsverwandt, UND niemand wird dadurch krank. Das ist kein Widerspruch, sondern genau so funktioniert Populationsgenetik.</p></div>'
+    },
+    {
+      chapter: "Kapitel 10 · Wurden wir belogen?",
+      ftitle: "Nein – und doch: Ja",
+      fbody: '<div class="small space"><p><span class="gold" style="color:#3a9d5d">Nein:</span> Die Verdopplung 2 → 4 → 8 → 1.024 ist korrekt. Mathematik lügt nicht. Deine 1.024 Ahnenplätze um 1701 sind real, und die Ahnenforschung geht zu Recht so zurück.</p><p><span class="gold" style="color:#e74c3c">Doch:</span> Ahnentafeln suggerieren 1.024 saubere Einzelplätze. In Wirklichkeit verschmelzen die Linien. Das wird oft nicht gesagt, und das ist der Punkt, an dem du zu Recht stutzt.</p></div>',
+      btitle: "Es gab nicht „früher mehr Menschen“",
+      bbody: '<div class="small space"><p>Dein Gegenargument, dann muss es früher mehr Menschen gegeben haben, ist geprüft: Es gab im Gegenteil viel weniger. Mecklenburg hatte um 1648 nur ca. 50.000 Einwohner, um 1701 mit Pommern zusammen grob 250.000, heute leben in Mecklenburg-Vorpommern allein 1,57 Millionen.</p><p>Die Rechnung widerspricht sich also nicht, sie beweist: Hinter den Plätzen stehen dieselben Menschen mehrfach. Genau das macht jede Ahnenliste möglich.</p></div>'
+    },
+    {
+      chapter: "Kapitel 11 · Der Zugereiste im Ahnenpool",
+      ftitle: "Was, wenn einer deiner Ahnen ein Thüringer war?",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">Ein Zugereister um 1701, sagen wir ein Thüringer wie die Linie Schütz:</div><div class="big">1/1024 ≈ 0,1 %</div><div class="muted" style="margin-top:10px">seines Erbguts steckt (nur über ihn) in dir</div></div>',
+      btitle: "Der Thüringer in dir",
+      bbody: '<div class="small space"><p>Ein einzelner Zugereister belegt genau EINEN deiner 1.024 Plätze und steuert somit rund 0,1 Prozent deines Erbguts bei. So wenig bringt ein Thüringer, ein Rüganer oder ein Sachse ein.</p><p>Aber jetzt das Gedankenspiel umgedreht: Derselbe Thüringer hatte Geschwister, und nach 10 Generationen können seine Nachfahren über die ganze Region verstreut sein. Was für dich 0,1 Prozent sind, sind für die Region Millionen kleiner Anteile.</p><p>Und: Auch ein Zugereister heiratete unter den Alteingesessenen. Nach zwei, drei Generationen ist seine Linie fest im mecklenburgischen Ahnenschwund verankert. Fremd war er nur einmal.</p></div>'
+    },
+    {
+      chapter: "Kapitel 12 · Wie viele Zugereiste braucht eine Region?",
+      ftitle: "Zuwanderung im Rechenbeispiel",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">Wenn pro Generation nur 2 von 100 Ehepartnern von außerhalb kommen (Thüringen, Rügen, Sachsen, Posen …):</div><div class="big">≈ 20 %</div><div class="muted" style="margin-top:10px">deiner Ahnenplätze nach 10 Generationen mit Zugereisten besetzt</div></div>',
+      btitle: "Die Region bleibt trotzdem EINE Familie",
+      bbody: '<div class="small space"><p>2 Prozent Zugereiste je Generation ergeben über 10 Generationen rund 20 Prozent Plätze von außerhalb, und schon 5 Prozent je Generation ergeben über 40 Prozent. Genau so kamen Historiker, Hugenotten, pommersche Schotten und schlesische Handwerker nach Mecklenburg.</p><p>Aber der Ahnenschwund bleibt trotzdem: Denn auch die Zugereisten heirateten Einheimische, und ihre Kinder erst recht. Nach drei Generationen ist jede Zugewandertenlinie fester Teil des einen großen Stammbaums.</p><p>Das Fazit daraus: Niemand in Mecklenburg ist rein mecklenburgisch, und niemand ist fremd. Die Region ist ein Teppich aus Zirzipanen, Abodriten, Burgunder-Land, Thüringern, Sachsen und Posenern, fest verwoben durch 259 Jahre Heiraten.</p></div>'
+    },
+    {
+      chapter: "Kapitel 13 · Noch weiter zurück: 1618–1648",
+      ftitle: "Der Dreißigjährige Krieg",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">Zwölf bis dreizehn Generationen zurück liegt der Krieg, der Mecklenburg entvölkerte:</div><div class="big">1618–1648</div><div class="muted" style="margin-top:10px">Einwohner: von ca. 300.000 auf ca. 50.000</div></div>',
+      btitle: "Die Zeit vor dem Krieg",
+      bbody: '<div class="small space"><p>Der Dreißigjährige Krieg dauerte von 1618 bis 1648. Deine Generation 12 bis 13 (2.048 bis 4.096 Ahnenplätze) reicht in diese Zeit zurück.</p><p>Nach dem Krieg war das Land so leer, dass Gutsherren Siedler aus Norddeutschland und Westfalen holten. Manche deiner Linien können also erst nach 1650 eingewandert sein.</p><p class="src">Zahlen geprüft: Mecklenburg sank laut geschichtlichen Erhebungen von ca. 300.000 auf ca. 50.000 Einwohner, ein Sechstel.</p></div>'
+    },
+    {
+      chapter: "Kapitel 14 · Um 1500: Bauernaufstände und Bauernlegen",
+      ftitle: "1524/25: Die Bauernaufstände",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">Siebzehn bis achtzehn Generationen zurück, um das Jahr 1500:</div><div class="big">1524/25</div><div class="muted" style="margin-top:10px">Mecklenburger Bauern erhoben sich gegen die Gutsherren</div></div>',
+      btitle: "Was heißt Bauernlegen?",
+      bbody: '<div class="small space"><p>In den Jahren 1524 und 1525 gab es auch in Mecklenburg große Bauernaufstände, die niedergeschlagen wurden.</p><p><span class="gold">Bauernlegen</span> heißt wörtlich: Die Gutsherren »legten« die Höfe freier Bauern mit ihrem eigenen Land zusammen, enteigneten die Bauern und setzten abhängige Gutsbauern an deren Stelle. In Mecklenburg geschah das besonders stark im 16. und 17. Jahrhundert, und es war legalisiert: Die Landesherren stützten die Ritterschaft.</p><p>Die Menschen von 1500 sind Generation 17 bis 18 (65.536 bis 131.072 Ahnenplätze), mehr Plätze, als Mecklenburg und Pommern zusammen Einwohner hatten. Ab hier wird der Stammbaum aller Mecklenburger ein gemeinsamer.</p></div>'
+    },
+    {
+      chapter: "Kapitel 15 · Slawen oder Germanen? Die 39. Generation",
+      ftitle: "983: der große Slawenaufstand",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">Die Frage, ob wir Slawen oder Germanen sind, führt noch viel tiefer zurück:</div><div class="big">983</div><div class="muted" style="margin-top:10px">Der große Slawenaufstand · die 39. Generation (bei Geburtsjahr um 1960)</div></div>',
+      btitle: "Warum Stammesreinheit ein Märchen ist",
+      bbody: '<div class="small space"><p>In der 39. Generation hättest du rechnerisch 2 hoch 39, also rund <span class="gold">549 Milliarden Ahnenplätze</span>. Zum Vergleich: Auf der ganzen Welt lebten um 983 nur etwa 300 Millionen Menschen. Die Rechnung übersteigt die gesamte Menschheit um das Tausendfache.</p><p>Das ist der wissenschaftliche Beweis: Von der Generation des Jahres 983 (Slawenaufstand gegen das Reich, Wendenkreuzzug folgte 1147, die slawischen Stämme wanderten im 6. und 7. Jahrhundert ein) stammen ALLE Menschen deiner Region, Germanen wie Slawen, von denselben Menschen ab. Niemand ist nur Slawe oder nur Germane.</p><p>Die Zirzipanen um Teterow und die Abodriten um Zarrentin sind also nicht deine exklusiven Vorfahren, aber sie sind mit Sicherheit IN dir, wie in jedem Menschen der Region. Herkunft ist sicher belegbar, Stammeszugehörigkeit ist eine Landschaft, kein Blut.</p></div>'
+    },
+    {
+      chapter: "Kapitel 16 · Slawen oder Germanen? Die Wahrscheinlichkeit",
+      ftitle: "Wir sind Slawen. Wir sind Germanen.",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">Wahrscheinlichkeit, VON BEIDEN abzustammen (bei 54 Generationen, ≈ Jahr 610):</div><div class="big">≈ 100 %</div><div class="muted" style="margin-top:10px">Wahrscheinlichkeit, NUR Slawe oder NUR Germane zu sein:</div><div class="big red">≈ 0 %</div></div>',
+      btitle: "Von Tacitus bis zur Slawenwanderung",
+      bbody: '<div class="small space"><p>Tacitus beschrieb um das Jahr 98 in seiner Germania die Germanenstämme zwischen Rhein und Weichsel, auch Ptolemäus kartierte sie. Im 6. und 7. Jahrhundert wanderten die slawischen Stämme ein: Abodriten, Zirzipanen, Warnower, Leubuzzi. Beide Gruppen leben seither Seite an Seite, heirateten, verschwägerten sich.</p><p>In der 54. Generation (1960 − 1.350 Jahre ≈ 610) hättest du rechnerisch 2 hoch 54, also rund <span class="gold">18 Trilliarden Ahnenplätze</span>. Damals lebten in ganz Europa aber nur wenige Millionen Menschen. Jeder Platz ist also millionenfach belegt.</p><p>Das Ergebnis: Von den Menschen des 7. Jahrhunderts stammst du mit Sicherheit von Germanen UND von Slawen ab. Die Wahrscheinlichkeit, dass in 1.350 Jahren auch nur eine einzige Linie „rein" blieb, ist praktisch null. <span class="gold">Wir sind Slawen. Wir sind Germanen. Beides zu 100 Prozent.</span></p></div>'
+    },
+    {
+      chapter: "Kapitel 17 · Der Identische-Ahnen-Punkt",
+      ftitle: "Ab wann stammen ALLE von ALLEN ab?",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">In Europa liegt dieser Punkt grob 1.000 bis 1.500 Jahre zurück, also zwischen Karl dem Großen (≈ 780) und dem Slawenaufstand (983):</div><div class="big">≈ Jahr 700–1000</div><div class="muted" style="margin-top:10px">Die 39. bis 47. Generation</div></div>',
+      btitle: "Warum die Zeitrechnung vorsichtig macht",
+      bbody: '<div class="small space"><p>Die Populationsgenetik kennt den „identical ancestors point": den Zeitpunkt, ab dem alle heute lebenden Menschen einer Region von denselben Menschen jener Zeit abstammen, und zwar von allen, die Nachfahren hinterließen. Für Europa liegt er grob 1.000 bis 1.500 Jahre zurück. Das ist genau die Zeit zwischen Karl dem Großen und dem Slawenaufstand, also deine 39. bis 47. Generation.</p><p>Daher die Antwort auf die große Frage: Wer um 1960 in Mecklenburg geboren wurde, ist Blutsverwandter von praktisch jedem Menschen, der um 700 bis 1000 dort lebte und Nachfahren hatte. Germanen wie Slawen.</p><p class="src">Hinweis zur Zeitrechnung: Historische Jahreszahlen sind mit Unsicherheit behaftet (Quellenlage, Kalenderumstellungen, Schätzungen). Tacitus schrieb seine Germania um 98; die Slawenwanderung datiert man grob ins 6./7. Jahrhundert. Die Rechnung bleibt davon unberührt: Bei so tiefen Generationen spielen wenige Jahrzehnte keine Rolle.</p></div>'
+    },
+    {
+      chapter: "Kapitel 18 · Ich bin Zirzipane?",
+      ftitle: "Ich bin Zirzipane. Ich bin Abodrite. Ich bin Cherusker.",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">Wahrscheinlichkeit, von ALLEN diesen Stämmen abzustammen:</div><div class="big">≈ 100 %</div><div class="muted" style="margin-top:10px">Wahrscheinlichkeit, nur EINER davon zu sein:</div><div class="big red">≈ 0 %</div></div>',
+      btitle: "Der Steinwurf zählt die Häuser",
+      bbody: '<div class="small space"><p>Um das Jahr 1000 lebten in ganz Mecklenburg schätzungsweise <span class="gold">50.000 bis 100.000 Menschen</span>. Volkszählungen gab es nicht, aber die Siedlungsforschung kennt die Burgbezirke: Ein slawisches Dorf hatte oft nur 5 bis 20 Haushalte, mehr stand in Steinwurfweite nicht. Die Zirzipanen zwischen Recknitz, Trebel und Peene waren ein kleiner Stamm von ein paar Tausend Menschen.</p><p>In der 39. Generation (≈ Jahr 985) hättest du rechnerisch <span class="gold">549 Milliarden Ahnenplätze</span>. Auf vielleicht 80.000 Menschen verteilt: rund 7 Millionen Plätze pro Mensch. Von praktisch jedem, der damals in der Region Nachfahren hinterließ, stammst du ab.</p><p>Die Antwort: Zu sagen, ich bin Zirzipane oder ich bin Abodrite oder ich bin Cherusker, ist unmöglich. Man kann sagen: <span class="gold">Ich komme aus dem Land der Zirzipanen, dem Land der Abodriten, dem Land der Cherusker. Die Herkunft ist sicher, die Stammeszugehörigkeit ist eine Landschaft, kein Blut.</span></p></div>'
+    },
+    {
+      chapter: "Fazit · Das Ergebnis",
+      ftitle: "IST DAS ÜBERHAUPT MÖGLICH?",
+      fbody: '<div class="center"><div class="muted small" style="margin-bottom:10px">1.024 verschiedene Ahnen pro Mensch, für 1.000 oder 10.000 Menschen, 259 Jahre zurück?</div><div class="big red">NEIN!</div><div class="muted" style="margin-top:8px">Unmöglich. Die Plätze funktionieren nur mit Mehrfachbelegung.</div><div class="big" style="font-size:1.5rem;margin-top:16px">Aber die Blutsverwandtschaft ist real: ≈ 100 %</div></div>',
+      btitle: "Dein Beweis, zu Ende gedacht",
+      bbody: '<div class="small space"><p><span class="gold">Wer seine Vorfahren bis ins 16. oder 17. Jahrhundert genau in dieser Region zurückverfolgen kann, der ist nachweislich zu 100 Prozent Teil dieser einen Familienlandschaft Mecklenburg-Pommern.</span></p><p><span class="gold">Was nicht möglich ist:</span> dass du (oder 1.000 oder 10.000 Menschen) je 1.024 verschiedene Ahnen um 1701 hattet. Dafür war Mecklenburg-Pommern viel zu klein.</p><p><span class="gold">Was bewiesen ist:</span> dass sich alle Linien mehrfach kreuzen (Ahnenschwund), dass zwei beliebige Menschen deiner Region mit rund 100-prozentiger Sicherheit gemeinsame Vorfahren innerhalb von 259 Jahren haben, und dass das genetisch harmlos ist, weil nur nahe Verwandtschaft der Eltern riskant ist.</p><p><span class="gold">Und das Schöne:</span> Wenn alle mit allen verwandt sind, dann stecken auch die alten Stämme in dir: die Zirzipanen um Teterow, die Abodriten um Zarrentin und das Burgunder-Land an Oder und Warthe. Der mathematische Beweis deiner Wurzeln.</p></div>'
+    }
+  ];
+
+  // ==================== QUIZFRAGEN ====================
+  var QUIZ = [
+    { q: 'Wie viele direkte Ahnen hast du in der 4. Generation?', opts: ['8', '16', '32'], a: 1, why: '2 hoch 4 = 16: Eltern (2), Großeltern (4), Urgroßeltern (8), Ur-Urgroßeltern (16). Achtung Falle: 8 sind die Urgroßeltern, das ist die 3. Generation.' },
+    { q: 'Wie viele Ahnenplätze braucht die 10. Generation?', opts: ['512', '1.024', '2.048'], a: 1, why: '2 hoch 10 = 1.024 Ahnenplätze um 1701, rund 259 Jahre zurück von 1960.' },
+    { q: 'Wie viele Ahnenplätze bräuchte die 20. Generation?', opts: ['Ca. 20.000', 'Ca. 200.000', 'Ca. 1.048.576'], a: 2, why: '2 hoch 20 = 1.048.576 Plätze, mehr als jede damalige Region Deutschlands Einwohner hatte.' },
+    { q: 'Wie viele heiratsfähige Menschen lebten um 1701 in Mecklenburg-Pommern (von ≈ 250.000 Einwohnern)?', opts: ['≈ 50.000', '≈ 100.000', '≈ 250.000'], a: 1, why: 'Nur die 15- bis 49-Jährigen kommen als direkte Ahnen infrage: rund 50.000 Frauen und 50.000 Männer.' },
+    { q: 'Wann war der Dreißigjährige Krieg?', opts: ['1500–1525', '1618–1648', '1701–1721'], a: 1, why: '1618 bis 1648. Danach hatte Mecklenburg nur noch ca. 50.000 Einwohner, ein Sechstel von vorher.' },
+    { q: 'Wann war der große Slawenaufstand an der Ostseeküste?', opts: ['983', '1147', '1524'], a: 0, why: '983, rund die 39. Generation. 1147 war der Wendenkreuzzug, 1524/25 die Bauernaufstände.' },
+    { q: 'Wie heißt der Fachbegriff, wenn dieselbe Person mehrere Plätze im Stammbaum belegt?', opts: ['Vererbungsschwund', 'Ahnenschwund (Pedigree Collapse)', 'Blutlinien-Fusion'], a: 1, why: 'Ahnenschwund: Cousinen-Ehen und Dorfnachbarschaft lassen Linien mehrfach zusammenlaufen.' },
+    { q: 'Wie sicher ist ein gemeinsamer Ahne zwischen zwei beliebigen Menschen deiner Region innerhalb von 259 Jahren?', opts: ['≈ 50 %', '≈ 99,997 %, also praktisch 100 %', '≈ 10 %'], a: 1, why: 'Geburtstagsparadoxon: 1.024 × 1.024 Plätze aus nur ≈ 100.000 Menschen ergeben rund 10 erwartete gemeinsame Ahnen.' },
+    { q: 'Was trägt EIN einzelner Ahne der 10. Generation zu deinem Erbgut bei?', opts: ['50 %', '≈ 10 %', '≈ 0,1 % (1/1024)'], a: 2, why: 'Jede(r) der 1.024 steuert im Schnitt 1/1024 bei, also rund 0,1 Prozent.' },
+    { q: 'Warum macht ferne Mehrfach-Verwandtschaft nicht krank?', opts: ['Weil sich Gene anpassen', 'Weil jeder Doppelahne unter 1/512 deines Erbguts beisteuert', 'Weil Verwandtschaft nur zählt, wenn man sie kennt'], a: 1, why: 'Risikant ist nur NAHE Verwandtschaft der Eltern. Ferne Doppelungen aus dem 18. Jahrhundert sind genetisch kaum messbar.' },
+    { q: 'Wie viele Ahnenplätze braucht die 9. Generation?', opts: ['256', '512', '1.024'], a: 1, why: '2 hoch 9 = 512 Plätze, etwa das Jahr 1735.' },
+    { q: 'Wie viele Ahnenplätze braucht die 15. Generation?', opts: ['16.384', '32.768', '65.536'], a: 1, why: '2 hoch 15 = 32.768 Plätze, etwa das Jahr 1585, das 16. Jahrhundert.' },
+    { q: 'Wie viele Ahnenplätze bräuchte die 39. Generation (Zeit des Slawenaufstands)?', opts: ['Ca. 39.000', 'Ca. 39 Millionen', 'Ca. 549 Milliarden'], a: 2, why: '2 hoch 39 ≈ 549 Milliarden Plätze, mehr als die damalige Menschheit auf der ganzen Welt zählte.' },
+    { q: 'In welches Jahrhundert fällt das Jahr 1701?', opts: ['17. Jahrhundert', '18. Jahrhundert', '19. Jahrhundert'], a: 1, why: '1701 ist das erste Jahr des 18. Jahrhunderts. Und 259 Jahre vor 1960, also genau die 10. Generation.' },
+    { q: 'In welches Jahrhundert fallen die Bauernaufstände in Mecklenburg?', opts: ['15. Jahrhundert', '16. Jahrhundert', '17. Jahrhundert'], a: 1, why: '1524/25, das 16. Jahrhundert, deine 17. bis 18. Generation.' },
+    { q: 'Wie viele Jahre zurück liegen 54 Generationen à 25 Jahre?', opts: ['540 Jahre', '1.000 Jahre', '1.350 Jahre'], a: 2, why: '54 × 25 = 1.350 Jahre, von 1960 zurück bis etwa ins Jahr 610, das 7. Jahrhundert.' },
+    { q: 'Wann wanderten die slawischen Stämme nach Mecklenburg ein?', opts: ['1. Jahrhundert', '6./7. Jahrhundert', '12. Jahrhundert'], a: 1, why: 'Im 6. und 7. Jahrhundert, das heißt erst die 54. Generation von 1960 aus erreicht diese Zeit.' },
+    { q: 'Wer schrieb um das Jahr 98 die Germania und beschrieb die Germanenstämme?', opts: ['Ptolemäus', 'Tacitus', 'Helmold von Bosau'], a: 1, why: 'Tacitus. Ptolemäus kartierte die Stämme später, Helmold von Bosau schrieb im 12. Jahrhundert die Slawenchronik.' },
+    { q: 'Was wurde 1701 mit dem Hamburger Vergleich geregelt?', opts: ['Die Teilung Mecklenburgs in Schwerin und Strelitz', 'Die Krönung Napoleons', 'Der Bauernlegenerlass'], a: 0, why: 'Mecklenburg-Schwerin und Mecklenburg-Strelitz wurden als getrennte (Teil-)Herzogtümer festgelegt. Im selben Jahr krönte sich Friedrich I. in Königsberg.' },
+    { q: 'Was geschah 1815 auf dem Wiener Kongress mit Mecklenburg?', opts: ['Es wurde preußisch', 'Es wurde zum Großherzogtum erhoben', 'Es wurde geteilt'], a: 1, why: 'Beide Mecklenburg wurden 1815 Großherzogtümer, das ist die 6. Generation von 1960 aus.' },
+    { q: 'Was heißt Bauernlegen?', opts: ['Bauernhöfe werden neu gebaut', 'Gutsherren legen freie Bauernhöfe mit eigenem Land zusammen und enteignen die Bauern', 'Bauern ziehen in die Städte'], a: 1, why: 'Ein echter mecklenburgischer Fachbegriff: Freie Bauern wurden enteignet, abhängige Gutsbauern traten an ihre Stelle, besonders im 16. und 17. Jahrhundert.' },
+    { q: 'Was heißt überbucht?', opts: ['Ein Wort aus dem Flugverkehr: mehr Plätze verkauft als vorhanden', 'Ein Wort aus der Landwirtschaft', 'Ein alter Reichsbegriff'], a: 0, why: 'Wie bei einer Airline mit mehr Tickets als Sitzen: Die Ahnen-Mathematik verlangt mehr Plätze, als es Menschen gab.' },
+    { q: 'Ist es möglich zu sagen: Ich bin NUR Slawe oder ich bin NUR Germane?', opts: ['Ja, wenn der Stammbaum tief genug ist', 'Nein, die Wahrscheinlichkeit dafür liegt bei praktisch 0 %', 'Ja, wenn man in Mecklenburg geboren ist'], a: 1, why: 'Nach 1.350 Jahren kreuzten sich alle Linien. Wir stammen zu rund 100 Prozent von Germanen UND Slawen ab.' },
+    { q: 'Wie viele Menschen lebten um das Jahr 1000 etwa in ganz Mecklenburg?', opts: ['Ca. 5.000 bis 10.000', 'Ca. 50.000 bis 100.000', 'Ca. 500.000'], a: 1, why: 'Schätzungen aus Siedlungsforschung und Burgbezirken. Ein slawisches Dorf hatte oft nur 5 bis 20 Haushalte.' },
+    { q: 'Was ist der Identische-Ahnen-Punkt (identical ancestors point)?', opts: ['Der Moment, in dem ein Stammbaum abgebrochen wird', 'Der Zeitpunkt, ab dem alle Menschen einer Region von denselben Menschen jener Zeit abstammen', 'Die älteste Kirchengemeinde'], a: 1, why: 'Für Europa liegt er grob 1.000 bis 1.500 Jahre zurück, zwischen Karl dem Großen und dem Slawenaufstand, die 39. bis 47. Generation.' },
+    { q: 'Wie viele Plätze müsste EIN Ahne von 1701 im Schnitt belegen, wenn man für 1.000 Menschen rechnet?', opts: ['Ca. 1-fach', 'Ca. 10-fach', 'Ca. 1.000-fach'], a: 1, why: '1.024.000 Plätze auf ≈ 100.000 heiratsfähige Menschen: rund 10 Plätze pro Mensch.' },
+    { q: 'Wie viele Plätze bei 10.000 Menschen?', opts: ['Ca. 20-fach', 'Ca. 102-fach', 'Ca. 10.240-fach'], a: 1, why: '10.240.000 Plätze auf ≈ 100.000 Menschen: rund 102 Plätze pro heiratsfähigem Menschen von 1701.' },
+    { q: 'Kritisch gefragt: Warum können Ahnentafeln irreführend sein?', opts: ['Weil die Verdopplung falsch ist', 'Weil sie 1.024 saubere Einzelplätze suggerieren, obwohl sich die Linien mehrfach kreuzen', 'Weil Kirchenbücher erfunden sind'], a: 1, why: 'Die Mathematik stimmt, aber die Plätze sind mehrfach belegt. Genau der Punkt, an dem man zu Recht stutzt.' },
+    { q: 'Kritisch gefragt: Gab es um 1701 MEHR Menschen als heute?', opts: ['Ja, deshalb passen 1.024 Ahnen', 'Nein, es gab viel weniger: ca. 250.000 gegenüber 1,57 Millionen heute', 'Gleich viele'], a: 1, why: 'Mecklenburg-Vorpommern zählt heute 1.573.685 Einwohner (LaIV, 31.12.2025). Um 1701 waren es in der Region nur rund 250.000.' },
+    { q: 'Wie viel Erbgut steuert EIN Ahne der 15. Generation bei?', opts: ['1/32.768, also ca. 0,003 %', '1/1024, also ca. 0,1 %', '1/256'], a: 0, why: 'Jede Generation halbiert den Beitrag: Gen 10 = 1/1024, Gen 15 = 1/32.768. Deshalb ist ferne Doppelung harmlos.' },
+    { q: 'Was verbot die Kirche jahrhundertelang ohne Dispens?', opts: ['Ehen zwischen Blutsverwandten bis zum 3./4. Grad', 'Ehen zwischen Mecklenburgern und Pommern', 'Ehen im Winter'], a: 0, why: 'Geschwister, Onkel/Nichte, Cousin/Cousine ersten Grades. Das schützte faktisch vor Erbkrankheiten.' },
+    { q: 'Darf man mit einem Zugereisten (etwa einem Thüringer) im Ahnenpool rechnen?', opts: ['Nein, der würde die Rechnung sprengen', 'Ja, er belegt einen Platz (≈ 0,1 % Erbgut) und seine Linie ist nach 2-3 Generationen fest verwoben', 'Nur wenn er adelig war'], a: 1, why: 'Ein einzelner Zugereister steuert 1/1024 bei. Nach wenigen Generationen heiratet seine Linie unter den Alteingesessenen, der Ahnenschwund bleibt.' },
+    { q: 'Wie sicher stammt jemand, der um 1960 in Mecklenburg geboren wurde, von den Menschen der Region um 700 bis 1000 ab?', opts: ['Sehr unsicher, Slawen und Germanen sind getrennt', 'Praktisch sicher: von allen, die Nachfahren hinterließen, Germanen wie Slawen', 'Nur über die männliche Linie'], a: 1, why: 'Am Identischen-Ahnen-Punkt wird aus der Wahrscheinlichkeit Gewissheit: alle Stämme der Region stecken in jedem Menschen der Region.' },
+    { q: 'Wann wurde Mecklenburg zum Herzogtum erhoben?', opts: ['Um 1200', '1348', '1701'], a: 1, why: '1348 wurde Mecklenburg Herzogtum. 1701 kam die Teilung in Schwerin und Strelitz. Den Namen tragen die Abodriten-Fürsten schon seit dem 12. Jahrhundert.' },
+    { q: 'Wie viele Einwohner hat Mecklenburg-Vorpommern heute (LaIV, Stand 31.12.2025)?', opts: ['≈ 1,1 Millionen', '≈ 1,57 Millionen', '≈ 2,3 Millionen'], a: 1, why: 'Laut statistischer Erhebung des Amtes LaIV: 1.573.685 Einwohner. Um 1701 waren es in der Region nur rund 250.000.' }
+  ];
+
+  // ==================== GRUNDGERÜST ====================
+  var idx = 0;
+  var view = 'deck';
+  var card = document.getElementById('card');
+  var ftitle = document.getElementById('ftitle');
+  var fbody = document.getElementById('fbody');
+  var btitle = document.getElementById('btitle');
+  var bbody = document.getElementById('bbody');
+  var pcount = document.getElementById('pcount');
+  var pfill = document.getElementById('pfill');
+  var chapter = document.getElementById('chapter');
+  var btnBack = document.getElementById('btnBack');
+  var btnNext = document.getElementById('btnNext');
+  var btnQuiz = document.getElementById('btnQuiz');
+  var btnCalc = document.getElementById('btnCalc');
+  var dots = document.getElementById('dots');
+  var stage = document.getElementById('stage');
+  var deckView = document.getElementById('deckView');
+  var quizView = document.getElementById('quizView');
+  var calcView = document.getElementById('calcView');
+
+  CARDS.forEach(function (c, i) {
+    var d = document.createElement('button');
+    d.className = 'dot';
+    d.setAttribute('aria-label', 'Karte ' + (i + 1));
+    d.addEventListener('click', function () { goTo(i); });
+    dots.appendChild(d);
+  });
+
+  function render() {
+    var c = CARDS[idx];
+    card.classList.remove('flipped');
+    ftitle.innerHTML = c.ftitle;
+    fbody.innerHTML = c.fbody;
+    btitle.innerHTML = c.btitle;
+    bbody.innerHTML = c.bbody;
+    chapter.textContent = c.chapter;
+    pcount.textContent = 'Karte ' + (idx + 1) + ' / ' + CARDS.length;
+    pfill.style.width = ((idx + 1) / CARDS.length * 100) + '%';
+    btnBack.disabled = (idx === 0);
+    btnNext.disabled = (idx === CARDS.length - 1);
+    var all = dots.children;
+    for (var i = 0; i < all.length; i++) {
+      all[i].className = (i === idx) ? 'dot on' : 'dot';
+    }
+  }
+
+  function goTo(i) { idx = i; render(); }
+
+  function setView(v) {
+    view = v;
+    deckView.style.display = (v === 'deck') ? 'block' : 'none';
+    quizView.style.display = (v === 'quiz') ? 'block' : 'none';
+    calcView.style.display = (v === 'calc') ? 'block' : 'none';
+    stage.className = (v === 'deck') ? 'stage' : 'stage full';
+    var deckOnly = (v === 'deck');
+    document.getElementById('progress').style.display = deckOnly ? 'block' : 'none';
+    document.getElementById('navRow1').style.display = deckOnly ? 'flex' : 'none';
+    dots.style.display = deckOnly ? 'flex' : 'none';
+    btnQuiz.textContent = deckOnly ? '🧠 Quiz' : '⬅ Karten';
+    btnCalc.textContent = (v === 'calc') ? '⬅ Karten' : '⚙️ Rechner';
+    if (v === 'quiz') { quizInit(); }
+    if (v === 'calc') { renderCalc(); }
+    if (v === 'deck') { render(); }
+  }
+
+  // ARC(E)ANA-Bändel aufklappen
+  var arcToggle = document.getElementById('arcToggle');
+  var arcBundle = document.getElementById('arcBundle');
+  arcToggle.addEventListener('click', function () {
+    var open = arcBundle.style.display !== 'none';
+    arcBundle.style.display = open ? 'none' : 'block';
+  });
+
+  // Karte umdrehen nur bei echtem Tipp, nicht beim Scrollen (Wisch-Erkennung)
+  var touchX = null, touchY = null;
+  cardwrap.addEventListener('touchstart', function (e) {
+    touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
+  }, { passive: true });
+  cardwrap.addEventListener('click', function (e) {
+    if (touchX !== null) {
+      var dx = e.clientX - touchX, dy = e.clientY - touchY;
+      touchX = null;
+      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
+    }
+    card.classList.toggle('flipped');
+  });
+  btnBack.addEventListener('click', function () { if (idx > 0) goTo(idx - 1); });
+  btnNext.addEventListener('click', function () { if (idx < CARDS.length - 1) goTo(idx + 1); });
+  btnQuiz.addEventListener('click', function () { setView(view === 'quiz' ? 'deck' : 'quiz'); });
+  btnCalc.addEventListener('click', function () { setView(view === 'calc' ? 'deck' : 'calc'); });
+  document.getElementById('qBackToCards').addEventListener('click', function () { setView('deck'); });
+  document.getElementById('calcBack').addEventListener('click', function () { setView('deck'); });
+
+  document.addEventListener('keydown', function (e) {
+    if (view !== 'deck') return;
+    if (e.key === 'ArrowRight' && idx < CARDS.length - 1) goTo(idx + 1);
+    if (e.key === 'ArrowLeft' && idx > 0) goTo(idx - 1);
+  });
+
+  // ==================== TÖNE & KONFETTI ====================
+  var audioCtx = null;
+  function tone(freq, start, dur, type, vol) {
+    if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    var o = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    gain.gain.setValueAtTime(vol || 0.15, audioCtx.currentTime + start);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + start + dur);
+    o.connect(gain);
+    gain.connect(audioCtx.destination);
+    o.start(audioCtx.currentTime + start);
+    o.stop(audioCtx.currentTime + start + dur);
+  }
+  function playDing() { tone(880, 0, 0.25); tone(1320, 0.08, 0.3); }
+  function playThud() { tone(160, 0, 0.35, 'sawtooth', 0.12); }
+  function playFanfare(short) {
+    // kleine Sieges-Fanfare: C-Dur Steigen + Fanfarenrhythmus
+    var notes = [523.25, 659.25, 783.99, 1046.5];
+    for (var i = 0; i < (short ? 3 : 4); i++) {
+      tone(notes[i], i * 0.16, 0.22, 'triangle', 0.18);
+    }
+    if (!short) {
+      tone(523.25, 0.8, 0.4, 'triangle', 0.18);
+      tone(1046.5, 0.8, 0.5, 'triangle', 0.15);
+    }
+  }
+  function playPapageno() {
+    // kleine Melodie in Anlehnung an Mozarts „Üb immer Treu und Redlichkeit“ (Zauberflöte)
+    var seq = [
+      [523.25, 0.00],  // C
+      [587.33, 0.20],  // D
+      [659.25, 0.40],  // E
+      [783.99, 0.60],  // G
+      [659.25, 0.80],  // E
+      [587.33, 1.00],  // D
+      [523.25, 1.20],  // C
+      [1046.50, 1.45]  // C' als Abschluss
+    ];
+    for (var k = 0; k < seq.length; k++) {
+      tone(seq[k][0], seq[k][1], 0.26, 'triangle', 0.16);
+    }
+  }
+
+  function confetti(count, big) {
+    var box = document.getElementById('confetti');
+    var symbols = big ? ['🧬','🌳','👑','🏰','🩸','📜','🧑‍🤝‍🧑','⭐','🎉','🧬','🌳','👑'] : ['✨','🧬','🌳','⭐'];
+    for (var i = 0; i < count; i++) {
+      var s = document.createElement('div');
+      s.className = 'conf';
+      s.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+      s.style.left = (Math.random() * 96) + '%';
+      s.style.fontSize = (big ? 1.4 : 1) * (0.9 + Math.random() * 0.9) + 'rem';
+      var dur = (big ? 3.5 : 2.2) + Math.random() * 2;
+      s.style.animationDuration = dur + 's';
+      s.style.animationDelay = (Math.random() * (big ? 1.5 : 0.5)) + 's';
+      box.appendChild(s);
+    }
+    box.classList.add('on');
+    setTimeout(function () {
+      box.classList.remove('on');
+      box.innerHTML = '';
+    }, big ? 6500 : 3200);
+  }
+  function miniConfetti(n) { confetti(n || 12, false); }
+  function bigConfetti() { confetti(60, true); }
+
+  // ==================== QUIZ-LOGIK ====================
+  var qIdx = 0;
+  var qScore = 0;
+  var qAnswered = false;
+  var QRUN = []; // die gemischte Fragenreihe dieser Runde
+
+  function quizInit() {
+    clearTimeout(autoTimer);
+    qIdx = 0; qScore = 0; qAnswered = false;
+    // Zufallsmischung: Fisher-Yates, jede Runde eine neue Reihenfolge
+    QRUN = QUIZ.slice();
+    for (var i = QRUN.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = QRUN[i]; QRUN[i] = QRUN[j]; QRUN[j] = tmp;
+    }
+    quizRender();
+  }
+
+  function quizRender() {
+    var q = QRUN[qIdx];
+    qAnswered = false;
+    document.getElementById('qMeta').textContent = 'Frage ' + (qIdx + 1) + ' von ' + QUIZ.length;
+    document.getElementById('qScore').textContent = 'Punkte: ' + qScore + ' / ' + QUIZ.length;
+    document.getElementById('qText').textContent = q.q;
+    var fb = document.getElementById('qFeedback');
+    fb.textContent = '';
+    fb.className = 'feedback';
+    var box = document.getElementById('qOptions');
+    box.innerHTML = '';
+    q.opts.forEach(function (o, i) {
+      var b = document.createElement('button');
+      b.className = 'opt';
+      b.textContent = o;
+      b.addEventListener('click', function () { answer(i, b); });
+      box.appendChild(b);
+    });
+    document.getElementById('qNext').textContent = (qIdx === QUIZ.length - 1) ? 'Ergebnis ▶' : 'Nächste Frage ▶';
+  }
+
+  function answer(i, btn) {
+    if (qAnswered) return;
+    qAnswered = true;
+    var q = QRUN[qIdx];
+    var opts = document.getElementById('qOptions').children;
+    opts[q.a].className = 'opt right';
+    var fb = document.getElementById('qFeedback');
+    var ok = (i === q.a);
+    if (ok) {
+      qScore++;
+      fb.textContent = '✅ Richtig!';
+      fb.className = 'feedback fb-ok';
+      playDing();
+    } else {
+      btn.className = 'opt wrong';
+      fb.textContent = '❌ Leider falsch.';
+      fb.className = 'feedback fb-no';
+      playThud();
+    }
+    document.getElementById('qScore').textContent = 'Punkte: ' + qScore + ' / ' + QUIZ.length;
+    setTimeout(function () {
+      fb.textContent = (ok ? '✅ Richtig! ' : '❌ Leider falsch. ') + q.why;
+      if ((qIdx + 1) % 5 === 0) { miniConfetti(16); playPapageno(); }
+      // Automatisch zur nächsten Frage, sobald die Erklärung gelesen werden konnte
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(function () { quizNext(); }, 3200);
+    }, 350);
+  }
+
+  var autoTimer = null;
+
+  function quizNext() {
+    clearTimeout(autoTimer);
+    if (qIdx === QUIZ.length - 1) {
+      var msg;
+      if (qScore === QUIZ.length) { msg = '🎉 PERFEKT! Alle ' + QUIZ.length + ' Fragen richtig. Du bist die Ahnen-Mathe-Meisterin von Mecklenburg!'; }
+      else if (qScore >= QUIZ.length - 2) { msg = '🌟 Sehr gut! ' + qScore + ' von ' + QUIZ.length + ' richtig.'; }
+      else { msg = '💪 ' + qScore + ' von ' + QUIZ.length + ' richtig. Blättere nochmal durch die Lernkarten und versuche es erneut!'; }
+      document.getElementById('qMeta').textContent = 'Quiz beendet';
+      document.getElementById('qText').textContent = msg;
+      document.getElementById('qFeedback').textContent = '';
+      document.getElementById('qOptions').innerHTML = '';
+      document.getElementById('qNext').textContent = '🔄 Nochmal spielen';
+      qIdx = -1; qScore = 0;
+      document.getElementById('qScore').textContent = '';
+      if (msg.indexOf('PERFEKT') > -1 || msg.indexOf('Sehr gut') > -1) { bigConfetti(); playPapageno(); playFanfare(false); }
+    } else {
+      qIdx++;
+      quizRender();
+    }
+  }
+
+  document.getElementById('qNext').addEventListener('click', function () {
+    if (!qAnswered) return;
+    quizNext();
+  });
+
+  // ==================== AHNEN-RECHNER ====================
+  // Hinweise passend zur gewählten Generation (Jahr = 1960 minus 25 je Generation)
+  var ERAS = [
+    { g: 1,  name: 'Eltern-Generation (≈ 1935)', label: 'Wer um 1960 geboren wurde, hat Eltern geboren um 1931/1935 – sie erlebten als Kinder den Krieg, er endete 1945.' },
+    { g: 2,  name: 'Großeltern-Generation (≈ 1910)', label: 'Diese Generation wuchs im Kaiserreich auf und durchlebte den Ersten Weltkrieg 1914–1918.' },
+    { g: 3,  name: 'Urgroßeltern (≈ 1885)', label: 'Geboren im Deutschen Kaiserreich, das 1871 gegründet wurde.' },
+    { g: 4,  name: '4. Generation (≈ 1860)', label: 'Zeit Bismarcks: 1871 Gründung des Deutschen Reiches, danach wandern viele Mecklenburger nach Amerika aus.' },
+    { g: 5,  name: '5. Generation (≈ 1835)', label: 'Preußens Aufstieg, erste Eisenbahnen, beginnende Industrialisierung in Norddeutschland.' },
+    { g: 6,  name: '6. Generation (≈ 1810)', label: 'Napoleonische Kriege: 1815 wurde Mecklenburg auf dem Wiener Kongress zum Großherzogtum erhoben.' },
+    { g: 7,  name: '7. Generation (≈ 1785)', label: 'Die Zeit Friedrichs des Großen, der 1786 in Potsdam starb.' },
+    { g: 8,  name: '8. Generation (≈ 1760)', label: 'Der Siebenjährige Krieg 1756–1763 erschütterte Preußen und Pommern.' },
+    { g: 9,  name: '9. Generation (≈ 1735)', label: 'Zeit des Soldatenkönigs Friedrich Wilhelm I. in Preußen.' },
+    { g: 10, name: '1701: Preußen und Mecklenburg neu geordnet', label: 'Friedrich I. krönte sich in Königsberg zum König in Preußen. Im Hamburger Vergleich wurden Mecklenburg-Schwerin und Mecklenburg-Strelitz als getrennte Herzogtümer festgelegt. Mecklenburg selbst ist älter: 1348 zum Herzogtum erhoben.' },
+    { g: 11, name: '11. Generation (≈ 1685)', label: 'Die Zeit nach dem Großen Kurfürsten († 1688), kurz vor der Gründung Preußens.' },
+    { g: 12, name: '12. Generation (≈ 1660)', label: 'Das Land erholte sich vom Dreißigjährigen Krieg 1618–1648: Krieg, Pest und Hunger hatten Mecklenburg von ca. 300.000 auf ca. 50.000 Einwohner reduziert. Nun holten die Gutsherren Siedler ins leere Land.' },
+    { g: 13, name: 'Dreißigjähriger Krieg (1618–1648)', label: 'Mitten im Krieg: brandschatzende Heere, Pest und Hungersnöte entvölkerten Mecklenburg auf ein Sechstel.' },
+    { g: 14, name: 'Vor dem Krieg (≈ 1610)', label: 'Kurz vor dem Dreißigjährigen Krieg: Mecklenburg zählte noch ca. 300.000 Einwohner.' },
+    { g: 18, name: 'Reformation & Bauernaufstände', label: '1517 beginnt Luthers Reformation, 1524/25 die großen Bauernaufstände, danach das Bauernlegen in Mecklenburg.' },
+    { g: 32, name: 'Wendenkreuzzug (1147–1168)', label: 'Kreuzzug gegen die Slawen zwischen Elbe und Oder; das Land der Zirzipanen und Abodriten wird christianisiert.' },
+    { g: 39, name: 'Großer Slawenaufstand 983', label: 'Die Slawen an der Ostseeküste werfen die deutsche Herrschaft ab – für alle um 1960 Geborenen ist das die 39. Generation.' },
+    { g: 47, name: 'Karl der Große (≈ 780)', label: 'Die Abodriten sind Bündnispartner der Franken in den Sachsenkriegen Karls des Großen.' },
+    { g: 54, name: 'Germanen- & Slawenwanderung (6./7. Jh.)', label: 'Die slawischen Stämme wandern ein, die germanischen Verbände sind im großen Wandern abgezogen – 1.350 Jahre zurück von 1960 bis ≈ 610.' }
+  ];
+
+  function eraForGen(g) {
+    for (var i = 0; i < ERAS.length; i++) {
+      if (ERAS[i].g === g) { return ERAS[i]; }
+    }
+    for (var j = 0; j < ERAS.length; j++) {
+      if (Math.abs(ERAS[j].g - g) === 1) { return ERAS[j]; }
+    }
+    return null;
+  }
+
+  var genSlider = document.getElementById('genSlider');
+  var gVal = document.getElementById('gVal');
+
+  // Chips 1 bis 20 (schnellauswahl) + 30, 40, 54
+  var chipList = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,30,40,54];
+  chipList.forEach(function (g) {
+    var b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = g;
+    b.addEventListener('click', function () { genSlider.value = g; renderCalc(); });
+    document.getElementById('genChips').appendChild(b);
+  });
+  document.getElementById('gMinus').addEventListener('click', function () { genSlider.value = Math.max(1, parseInt(genSlider.value,10) - 1); renderCalc(); });
+  document.getElementById('gPlus').addEventListener('click', function () { genSlider.value = Math.min(54, parseInt(genSlider.value,10) + 1); renderCalc(); });
+
+  function centuryOf(year) {
+    if (year <= 0) { return (1 - Math.floor(year / 100)) + '. Jahrhundert v. Chr.'; }
+    return (Math.floor((year - 1) / 100) + 1) + '. Jahrhundert';
+  }
+
+  function renderCalc() {
+    var g = parseInt(genSlider.value, 10);
+    var slots = Math.pow(2, g);
+    var year = 1960 - g * 25;
+    gVal.textContent = g;
+    document.getElementById('cSlots').textContent = slots.toLocaleString('de-DE');
+    document.getElementById('cYear').textContent = year > 0 ? '≈ ' + year : Math.abs(year) + ' v. Chr.';
+    document.getElementById('cBack').textContent = (g * 25).toLocaleString('de-DE') + ' Jahre';
+    document.getElementById('cCentury').textContent = centuryOf(year);
+    var era = eraForGen(g);
+    document.getElementById('cEraName').textContent = era ? era.name : '—';
+    document.getElementById('calcEra').innerHTML = era ? ('🏰 ' + era.label) : 'Deine Ahnen dieser Generation lebten einfach ihr Leben – hier liegt keine große Zäsur.';
+    var chips = document.getElementById('genChips').children;
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].className = (parseInt(chips[i].textContent, 10) === g) ? 'chip on' : 'chip';
+    }
+    var seq = '';
+    var from = Math.max(1, g - 9);
+    for (var j = from; j <= g; j++) {
+      seq = seq + 'Generation ' + j + ' · ≈ ' + (1960 - j * 25) + ' · <b>' + Math.pow(2, j).toLocaleString('de-DE') + '</b> Plätze<br>';
+    }
+    if (from > 1) { seq = '… <br>' + seq; }
+    document.getElementById('calcSeq').innerHTML = seq;
+  }
+
+  genSlider.addEventListener('input', renderCalc);
+
+  // ==================== VORLESEFUNKTION ====================
+  var btnSpeak = document.getElementById('btnSpeak');
+  var speaking = false;
+
+  function stopSpeak() {
+    if (window.speechSynthesis) { window.speechSynthesis.cancel(); }
+    speaking = false;
+    btnSpeak.textContent = '🔊 Vorlesen';
+    btnSpeak.style.color = '#c9a227';
+  }
+
+  // Ordnungszahlen fürs Vorlesen: 10. Generation wird zu „zehnte Generation"
+  var NUMW = ['','ein','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn'];
+  var TENS = ['','','zwanzig','dreißig','vierzig','fünfzig'];
+  function numWord(n) {
+    if (n < 20) return NUMW[n];
+    var t = Math.floor(n / 10), o = n % 10;
+    return o ? (NUMW[o] + 'und' + TENS[t]) : TENS[t];
+  }
+  function ordDe(n) {
+    if (n === 1) return 'erste';
+    if (n === 2) return 'zweite';
+    if (n === 3) return 'dritte';
+    if (n === 7) return 'siebte';
+    return numWord(n) + 'te';
+  }
+  function spokenOrdinals(text) {
+    return text.replace(/(\d+)\.\s*Generation/gi, function (m, d) {
+      return ordDe(parseInt(d, 10)) + ' Generation';
+    });
+  }
+
+  function currentText() {
+    if (view === 'quiz') { return document.getElementById('qText').innerText; }
+    if (view === 'calc') {
+      var eraNameEl = document.getElementById('cEraName');
+      var eraPart = eraNameEl.textContent === '—' ? '' : ' Zeitebene: ' + eraNameEl.textContent + '.';
+      return spokenOrdinals('Ahnen-Rechner. Die ' + gVal.textContent + '. Generation: ' + document.getElementById('cSlots').textContent + ' Ahnenplätze, etwa im Jahr ' + document.getElementById('cYear').textContent + ', also ' + document.getElementById('cBack').textContent + ' zurück, das ist das ' + document.getElementById('cCentury').textContent + '.' + eraPart);
+    }
+    var flippedNow = card.classList.contains('flipped');
+    var el = flippedNow ? bbody : fbody;
+    return spokenOrdinals((ftitle.textContent + '. ' + el.innerText).replace(/\s+/g, ' ').trim());
+  }
+
+  // Stimmliste vorladen (auf dem iPhone stehen die Stimmen erst nach dem Laden bereit)
+  if (window.speechSynthesis) {
+    window.speechSynthesis.getVoices();
+    if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+      window.speechSynthesis.onvoiceschanged = function () { window.speechSynthesis.getVoices(); };
+    }
+  }
+
+  var maleVoice = null;
+  function pickMaleVoice() {
+    var voices = window.speechSynthesis.getVoices();
+    var names = /Markus|Hans|Conrad|Yannick|Stefan|Klaus|Viktor|Jonas|Till|Karl|Deutsch.*male|male.*Deutsch/i;
+    for (var i = 0; i < voices.length; i++) {
+      var v = voices[i];
+      if (v.lang && v.lang.indexOf('de') === 0 && names.test(v.name)) return v;
+    }
+    for (var j = 0; j < voices.length; j++) {
+      if (voices[j].lang && voices[j].lang.indexOf('de') === 0) return voices[j];
+    }
+    return null;
+  }
+
+  function speakNow() {
+    var u = new SpeechSynthesisUtterance(currentText());
+    u.lang = 'de-DE';
+    u.rate = 0.8;
+    maleVoice = pickMaleVoice();
+    if (maleVoice) { u.voice = maleVoice; }
+    u.onend = stopSpeak;
+    u.onerror = stopSpeak;
+    window.speechSynthesis.speak(u);
+    speaking = true;
+    btnSpeak.textContent = '⏹ Stopp';
+    btnSpeak.style.color = '#e74c3c';
+  }
+
+  btnSpeak.addEventListener('click', function () {
+    if (!window.speechSynthesis) { alert('Vorlesen wird von diesem Browser nicht unterstützt.'); return; }
+    if (speaking) { stopSpeak(); return; }
+    // iOS-Feinheit: erst abbrechen, kurz warten, dann starten
+    window.speechSynthesis.cancel();
+    setTimeout(speakNow, 120);
+  });
+
+  btnBack.addEventListener('click', stopSpeak);
+  btnNext.addEventListener('click', stopSpeak);
+  btnQuiz.addEventListener('click', stopSpeak);
+  btnCalc.addEventListener('click', stopSpeak);
+  genSlider.addEventListener('change', stopSpeak);
+
+  // ==================== IMPRESSUM & DATENSCHUTZ ====================
+  var overlay = document.getElementById('overlay');
+  var mTitle = document.getElementById('mTitle');
+  var mText = document.getElementById('mText');
+
+  function openModal(title, html) {
+    mTitle.textContent = title;
+    mText.innerHTML = html;
+    overlay.classList.add('open');
+  }
+  function closeModal() { overlay.classList.remove('open'); }
+
+  document.getElementById('fImpressum').addEventListener('click', function (e) {
+    e.preventDefault();
+    openModal('Impressum',
+      '<p>Katharina Schütz<br>Potsdam, Germany</p>' +
+      '<p><b>Zweck dieser App:</b> Sie gilt ausschließlich zu Lernzwecken und als Anschauungsmodell meines Rechenbeispiels zur Ahnen-Mathematik (Generationenfolge, Ahnenschwund, Verwandtschafts-Wahrscheinlichkeit).</p>' +
+      '<p><b>persönlicher Gebrauch:</b> Diese App darf nicht kopiert und nicht ohne meine Genehmigung weitergeleitet oder weitergereicht werden. Sie ist tatsächlich nur für den persönlichen Gebrauch bestimmt.</p>' +
+      '<p><b>ein Prototyp:</b> Es ist eine Lern-App, ein Prototyp, der mathematisch hier sehr sorgfältig erarbeitet wurde, mithilfe einer KI. Das heißt aber nicht, dass man das nicht prüfen muss: Jeder ist aufgefordert zu prüfen, da eine KI Fehler machen kann. Die einzelnen Punkte sind aber alle geprüft, vor allem die geschichtlichen Zeiten und Jahreszahlen.</p>' +
+      '<p><b>Kernaussage:</b> Wer seine Vorfahren nur bis ins 18. Jahrhundert zurückverfolgt, kann schon feststellen, dass er zu 100 Prozent aus dieser Familienlandschaft Mecklenburg-Pommern stammt. Die Frage nach Slawen oder Germanen erfordert den Rückgang bis ins 6. und 7. Jahrhundert.</p>');
+  });
+  document.getElementById('fDatenschutz').addEventListener('click', function (e) {
+    e.preventDefault();
+    openModal('Datenschutz',
+      '<p>Diese App läuft vollständig offline auf deinem Gerät. Es werden <b>keine Cookies</b> gesammelt, <b>kein Tracking</b> durchgeführt und <b>keine Werbung</b> eingeblendet.</p>' +
+      '<p>Es werden keine Daten erhoben, gespeichert oder weitergegeben.</p>' +
+      '<p>Die Vorlesefunktion nutzt die auf deinem Gerät bzw. im Browser installierten Sprachstimmen und gibt den Text natürlich und langsam (in Ruhe-Tempo) aus.</p>');
+  });
+  document.getElementById('mClose').addEventListener('click', closeModal);
+  overlay.addEventListener('click', function (e) { if (e.target === overlay) closeModal(); });
+
+  render();
+  renderCalc();
+</script>
+</body>
+</html>
